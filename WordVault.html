@@ -1157,6 +1157,56 @@ function stripPosPrefix(chinese, pos) {
   return chinese.replace(/^[a-z\/\-]+\.\s*/i, '');
 }
 
+// ── English Sandbox 收件匣：Sandbox 只寫 wordvault_inbox_v1，這裡收進單字庫（不自動翻譯）──
+const SANDBOX_INBOX_KEY = 'wordvault_inbox_v1';
+function drainSandboxInbox() {
+  if (_aiTranslating) return;
+  let raw;
+  try { raw = localStorage.getItem(SANDBOX_INBOX_KEY); } catch (e) { return; }
+  if (raw === null) return;
+  let inbox;
+  try { inbox = JSON.parse(raw); } catch (e) {
+    try { localStorage.removeItem(SANDBOX_INBOX_KEY); } catch (e2) {}
+    return;
+  }
+  if (!Array.isArray(inbox)) {
+    try { localStorage.removeItem(SANDBOX_INBOX_KEY); } catch (e2) {}
+    return;
+  }
+  const words = loadWords();
+  const idx = new Map(words.map(w => [String(w.word || '').toLowerCase(), w]));
+  let added = 0;
+  for (const it of inbox) {
+    if (!it || typeof it !== 'object' || typeof it.word !== 'string') continue;
+    let w = it.word.trim().replace(/[\u2018\u2019]/g, "'");
+    if (!w || w.length > 60 || !/^[A-Za-z][A-Za-z'\- ]*$/.test(w)) continue;
+    w = w.replace(/\s+/g, ' ');
+    if (w.split(' ').length > 6) continue;
+    w = normalizeWordCase(w);
+    const key = w.toLowerCase();
+    const ex = idx.get(key);
+    if (ex) { appendResources(ex, ['English Sandbox']); continue; }
+    const entry = { word: w, tag: '', resource: 'English Sandbox', chinese: '', errorCount: 0, pronunciation: '', pos: '', audioUrl: '' };
+    words.push(entry);
+    idx.set(key, entry);
+    added++;
+  }
+  try { saveWords(words); } catch (e) { return; }
+  try { localStorage.removeItem(SANDBOX_INBOX_KEY); } catch (e) {}
+  if (added > 0) {
+    showStatus('import-status', '從 English Sandbox 收到 ' + added + ' 個新字，請到匯入頁按 ✨開始AI翻譯', 'info');
+    const tr = document.getElementById('translate-status');
+    if (tr && !_aiTranslating) showStatus('translate-status', '從 English Sandbox 收到 ' + added + ' 個新字，請按 ✨開始AI翻譯', 'info');
+    try {
+      const sb = document.getElementById('screen-bank');
+      if (sb && sb.classList.contains('active')) renderBank();
+    } catch (e) {}
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') drainSandboxInbox();
+});
+
 function importWords() {
   const raw = document.getElementById('import-input').value.trim();
   if (!raw) { showStatus('import-status', '請先貼上內容或上傳 CSV 檔案', 'error'); return; }
@@ -1329,6 +1379,7 @@ function normalizePron(text) {
   return stripped ? `/${stripped}/` : t;
 }
 
+let _aiTranslating = false;
 async function batchTranslate() {
   const words = loadWords();
   const needFull  = words.filter(w => !String(w.chinese || '').trim());          // need translation
@@ -1359,6 +1410,7 @@ async function batchTranslate() {
   const btn = document.getElementById('translate-btn');
   btn.innerHTML = '<span class="loader"></span> 翻譯中…';
   btn.disabled = true;
+  _aiTranslating = true;
   const desc = needFull.length && needPos.length
     ? `${needFull.length} 個待翻譯 + ${needPos.length} 個補詞性`
     : needFull.length ? `${needFull.length} 個待翻譯`
@@ -1634,6 +1686,7 @@ async function batchTranslate() {
   } finally {
     btn.innerHTML = '✨ 開始 AI 翻譯';
     btn.disabled = false;
+    _aiTranslating = false;
     updateGlobalCount();
   }
 }
@@ -3563,6 +3616,7 @@ function toggleCard(bodyId,arrowId){
 })();
 
 updateGlobalCount();
+drainSandboxInbox();
 checkBackupReminder();
 refreshApiKeyUI();
 refreshGistUI();
