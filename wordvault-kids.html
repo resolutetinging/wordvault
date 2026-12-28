@@ -847,7 +847,7 @@ function showStatus(id, msg, type) {
   el.className = 'status-msg status-' + type;
   el.innerHTML = msg;
 }
-function datestamp() { return new Date().toISOString().slice(0,10); }
+function datestamp() { var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); } // 本地日期（12-28 由 UTC 改）
 function downloadFile(name, content, mime) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([content], {type: mime}));

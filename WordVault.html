@@ -3400,8 +3400,8 @@ function csvCell(val) {
     ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-function datestamp() {
-  return new Date().toISOString().slice(0, 10);
+function datestamp() { // 本地日期（12-28 由 UTC 改）
+  var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
 
 function downloadFile(filename, content, mime) {
